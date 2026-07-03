@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Dashboard - QuizTech{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div>
+        <h1 class="text-4xl font-bold text-white mb-2">Welcome, {{ user.first_name|default:user.username }}! 👋</h1>
+        <p class="text-slate-400">Ready to test your knowledge today?</p>
+    </div>
+    
+    <!-- Stats Bento Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Quizzes Taken -->
+        <div class="glass rounded-xl p-6 border border-slate-700 hover:border-blue-500/50 transition">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-slate-400 text-sm mb-2">Total Quizzes Taken</p>
+                    <p class="text-3xl font-bold text-white">{{ completed_quizzes|length }}</p>
+                </div>
+                <span class="text-3xl">📊</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">Quiz attempts completed</p>
+        </div>
+        
+        <!-- Average Score -->
+        <div class="glass rounded-xl p-6 border border-slate-700 hover:border-purple-500/50 transition">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-slate-400 text-sm mb-2">Average Score</p>
+                    {% if completed_quizzes %}
+                        <p class="text-3xl font-bold {% if average_score >= 70 %}text-green-400{% elif average_score >= 50 %}text-yellow-400{% else %}text-red-400{% endif %}">
+                            {{ average_score }}%
+                        </p>
+                    {% else %}
+                        <p class="text-3xl font-bold text-slate-500">-</p>
+                    {% endif %}
+                </div>
+                <span class="text-3xl">📈</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">Across all attempts</p>
+        </div>
+        
+        <!-- Quizzes Available -->
+        <div class="glass rounded-xl p-6 border border-slate-700 hover:border-green-500/50 transition">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-slate-400 text-sm mb-2">Available Quizzes</p>
+                    <p class="text-3xl font-bold text-white">{{ pending_quizzes|length }}</p>
+                </div>
+                <span class="text-3xl">🎯</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">Ready to attempt</p>
+        </div>
+        
+        <!-- In Progress -->
+        <div class="glass rounded-xl p-6 border border-slate-700 hover:border-orange-500/50 transition">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-slate-400 text-sm mb-2">In Progress</p>
+                    <p class="text-3xl font-bold text-white">{{ started_quizzes|length }}</p>
+                </div>
+                <span class="text-3xl">⏳</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">Pending completion</p>
+        </div>
+    </div>
+    
+    <!-- Pending Quizzes -->
+    {% if pending_quizzes %}
+    <div class="glass rounded-xl p-6 border border-slate-700">
+        <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+            <span>🎯</span> Available Quizzes
+        </h2>
+        
+        <div class="space-y-3">
+            {% for quiz in pending_quizzes %}
+            <div class="glass-light rounded-lg p-4 border border-slate-600 hover:border-blue-500/50 transition flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-semibold text-white">{{ quiz.title }}</h3>
+                    <p class="text-sm text-slate-400">{{ quiz.questions.count }} questions • {{ quiz.duration_minutes }} minutes</p>
+                    {% if quiz.description %}
+                        <p class="text-sm text-slate-500 mt-1">{{ quiz.description|truncatewords:15 }}</p>
+                    {% endif %}
+                </div>
+                <form method="post" action="{% url 'quiz-attempt' quiz.id %}" class="ml-4">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-gradient text-white font-semibold px-6 py-2 rounded-lg hover:shadow-lg transition">
+                        Start Quiz
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- In Progress Quizzes -->
+    {% if started_quizzes %}
+    <div class="glass rounded-xl p-6 border border-slate-700">
+        <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+            <span>⏳</span> Continue Your Quizzes
+        </h2>
+        
+        <div class="space-y-3">
+            {% for item in started_quizzes %}
+            <div class="glass-light rounded-lg p-4 border border-slate-600 hover:border-orange-500/50 transition flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-semibold text-white">{{ item.quiz.title }}</h3>
+                    <p class="text-sm text-slate-400">Started at {{ item.attempt.started_at|date:"M d, h:i A" }}</p>
+                </div>
+                <a href="{% url 'quiz-attempt' item.quiz.id %}" class="btn-gradient text-white font-semibold px-6 py-2 rounded-lg hover:shadow-lg transition">
+                    Continue
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Completed Quizzes -->
+    {% if completed_quizzes %}
+    <div class="glass rounded-xl p-6 border border-slate-700">
+        <h2 class="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+            <span>✅</span> Recent Results
+        </h2>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-slate-600">
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Quiz</th>
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Score</th>
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Percentage</th>
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Status</th>
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Date</th>
+                        <th class="text-left px-4 py-3 text-slate-300 font-semibold">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in completed_quizzes %}
+                    <tr class="border-b border-slate-700 hover:bg-slate-900/30 transition">
+                        <td class="px-4 py-3">
+                            <span class="font-semibold text-white">{{ item.quiz.title }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-300">{{ item.score }}/{{ item.attempt.total_marks }}</td>
+                        <td class="px-4 py-3">
+                            <span class="font-bold {% if item.percentage >= 70 %}text-green-400{% elif item.percentage >= 50 %}text-yellow-400{% else %}text-red-400{% endif %}">
+                                {{ item.percentage }}%
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if item.is_passed %}
+                                <span class="inline-block px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-semibold">Passed ✓</span>
+                            {% else %}
+                                <span class="inline-block px-3 py-1 rounded-full bg-red-500/20 text-red-400 text-xs font-semibold">Failed ✕</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-slate-400">{{ item.attempt.submitted_at|date:"M d" }}</td>
+                        <td class="px-4 py-3">
+                            <a href="{% url 'student-results' item.attempt.id %}" class="text-blue-400 hover:text-blue-300 font-semibold transition">
+                                Review →
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Empty State -->
+    {% if not pending_quizzes and not started_quizzes and not completed_quizzes %}
+    <div class="glass rounded-xl p-12 border border-slate-700 text-center">
+        <p class="text-4xl mb-4">🎓</p>
+        <h3 class="text-2xl font-bold text-white mb-2">No Quizzes Available</h3>
+        <p class="text-slate-400">Check back soon for new quizzes!</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

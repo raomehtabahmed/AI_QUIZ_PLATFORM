@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ quiz.title }} - Results{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex justify-between items-start">
+        <div>
+            <h1 class="text-4xl font-bold text-white">Quiz Results</h1>
+            <p class="text-slate-400 mt-2">{{ quiz.title }}</p>
+        </div>
+        <a href="{% url 'teacher-dashboard' %}" class="px-6 py-2 rounded-lg glass-light border border-slate-600 hover:glass transition text-white">
+            ← Back
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Total Attempts -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Total Attempts</p>
+            <p class="text-3xl font-bold text-white">{{ total_attempts }}</p>
+            <p class="text-xs text-slate-500 mt-2">Students who attempted</p>
+        </div>
+
+        <!-- Average Score -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Average Score</p>
+            <p class="text-3xl font-bold text-blue-400">{{ average_score }}%</p>
+            <p class="text-xs text-slate-500 mt-2">Class average</p>
+        </div>
+
+        <!-- Pass Rate -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Pass Rate</p>
+            <p class="text-3xl font-bold text-green-400">{{ pass_percentage }}%</p>
+            <p class="text-xs text-slate-500 mt-2">{{ passed_count }}/{{ total_attempts }} passed</p>
+        </div>
+
+        <!-- Cheating Attempts -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Suspicious Activity</p>
+            <p class="text-3xl font-bold text-orange-400">{{ cheating_attempts }}</p>
+            <p class="text-xs text-slate-500 mt-2">Attempts with violations</p>
+        </div>
+
+        <!-- Passing Score -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Passing Score</p>
+            <p class="text-3xl font-bold text-purple-400">{{ quiz.passing_score }}%</p>
+            <p class="text-xs text-slate-500 mt-2">Required to pass</p>
+        </div>
+    </div>
+
+    <!-- Cheating Warning Section -->
+    {% if cheating_attempts > 0 %}
+    <div class="glass rounded-xl p-6 border border-orange-500/50 bg-orange-500/10">
+        <div class="flex items-start gap-4">
+            <p class="text-3xl">[!]</p>
+            <div class="flex-1">
+                <h3 class="text-xl font-semibold text-orange-400">Suspicious Activity Detected</h3>
+                <p class="text-orange-300 mt-2">{{ cheating_attempts }} attempt(s) detected suspicious behavior such as tab switching or window focus loss. Review details below.</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Results Table -->
+    <div class="glass rounded-xl border border-slate-700 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-slate-700 bg-slate-900/50">
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Student</th>
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Score</th>
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Percentage</th>
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Status</th>
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Violations</th>
+                        <th class="px-6 py-4 text-left text-slate-400 font-semibold text-sm">Attempt Date</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-700">
+                    {% for data in attempts_data %}
+                    <tr class="hover:bg-slate-900/30 transition">
+                        <!-- Student Name -->
+                        <td class="px-6 py-4">
+                            <div>
+                                <p class="font-semibold text-white">{{ data.attempt.student.get_full_name }}</p>
+                                <p class="text-xs text-slate-500">@{{ data.attempt.student.username }}</p>
+                            </div>
+                        </td>
+
+                        <!-- Score -->
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xl font-bold text-white">{{ data.score|floatformat:1 }}</span>
+                                <span class="text-xs text-slate-500">/{{ data.attempt.total_marks|floatformat:0 }}</span>
+                            </div>
+                        </td>
+
+                        <!-- Percentage -->
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-24 h-2 bg-slate-700 rounded-full overflow-hidden">
+                                    {% if data.percentage >= 70 %}
+                                        <div class="h-full bg-green-500" style="width: {{ data.percentage }}%"></div>
+                                    {% elif data.percentage >= 50 %}
+                                        <div class="h-full bg-yellow-500" style="width: {{ data.percentage }}%"></div>
+                                    {% else %}
+                                        <div class="h-full bg-red-500" style="width: {{ data.percentage }}%"></div>
+                                    {% endif %}
+                                </div>
+                                <span class="font-semibold text-white w-12">{{ data.percentage|floatformat:1 }}%</span>
+                            </div>
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td class="px-6 py-4">
+                            <span class="inline-block px-3 py-1 rounded-lg text-xs font-semibold {{ data.status_badge.bg }} border {{ data.status_badge.border }} text-{{ data.status_badge.color }}-400">
+                                {{ data.status_badge.text }}
+                            </span>
+                        </td>
+
+                        <!-- Violations Count -->
+                        <td class="px-6 py-4">
+                            {% if data.violation_count > 0 %}
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-1 rounded bg-orange-500/20 border border-orange-500/50 text-orange-400 text-sm font-semibold">
+                                        {{ data.violation_count }}
+                                    </span>
+                                    <button class="text-blue-400 hover:text-blue-300 transition text-sm" onclick="toggleViolations({{ data.attempt.id }})">
+                                        View Details
+                                    </button>
+                                </div>
+                            {% else %}
+                                <span class="text-slate-500 text-sm">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Attempt Date -->
+                        <td class="px-6 py-4 text-sm text-slate-400">
+                            {{ data.attempt.submitted_at|date:"M d, Y H:i" }}
+                        </td>
+                    </tr>
+
+                    <!-- Violation Details Row (Hidden by default) -->
+                    {% if data.violation_count > 0 %}
+                    <tr id="violations-{{ data.attempt.id }}" class="bg-orange-500/5 hidden">
+                        <td colspan="6" class="px-6 py-6">
+                            <div class="space-y-3">
+                                <h4 class="font-semibold text-orange-400 mb-3">📋 Violation Details:</h4>
+                                {% for violation in data.violations %}
+                                <div class="glass-light rounded-lg p-4 border border-orange-500/30">
+                                    <div class="flex items-start gap-3">
+                                        <span class="text-xl">🚨</span>
+                                        <div class="flex-1">
+                                            <p class="font-semibold text-white">
+                                                {% if violation.violation_type == 'tab_switch' %}
+                                                    Tab Switch Detected
+                                                {% elif violation.violation_type == 'window_blur' %}
+                                                    Window Focus Lost
+                                                {% elif violation.violation_type == 'full_screen' %}
+                                                    Fullscreen Exited
+                                                {% else %}
+                                                    {{ violation.get_violation_type_display }}
+                                                {% endif %}
+                                            </p>
+                                            <p class="text-sm text-slate-400 mt-1">{{ violation.description }}</p>
+                                            <p class="text-xs text-slate-500 mt-2">
+                                                Time: {{ violation.detected_at|date:"M d, Y H:i:s" }}
+                                                {% if violation.student_ip %}
+                                                    | IP: {{ violation.student_ip }}
+                                                {% endif %}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center">
+                            <p class="text-slate-400">No attempts yet</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Summary Statistics -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Highest Score -->
+        {% if attempts_data %}
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Highest Score</p>
+            <p class="text-2xl font-bold text-green-400">{{ attempts_data.0.percentage|floatformat:1 }}%</p>
+            <p class="text-xs text-slate-500 mt-2">{{ attempts_data.0.attempt.student.get_full_name }}</p>
+        </div>
+        {% endif %}
+
+        <!-- Lowest Score -->
+        {% if attempts_data %}
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Lowest Score</p>
+            <p class="text-2xl font-bold text-red-400">{{ attempts_data|last|dictsort:"percentage"|first }}</p>
+            <p class="text-xs text-slate-500 mt-2">
+                {% for data in attempts_data reversed %}
+                    {% if forloop.first %}
+                        {{ data.attempt.student.get_full_name }}
+                    {% endif %}
+                {% endfor %}
+            </p>
+        </div>
+        {% endif %}
+
+        <!-- Quiz Info -->
+        <div class="glass rounded-xl p-6 border border-slate-700">
+            <p class="text-slate-400 text-sm mb-2">Quiz Details</p>
+            <div class="space-y-2 mt-3">
+                <p class="text-sm">
+                    <span class="text-slate-500">Duration:</span>
+                    <span class="font-semibold text-white">{{ quiz.duration_minutes }} min</span>
+                </p>
+                <p class="text-sm">
+                    <span class="text-slate-500">Questions:</span>
+                    <span class="font-semibold text-white">{{ quiz.questions.count }}</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function toggleViolations(attemptId) {
+    const violationRow = document.getElementById(`violations-${attemptId}`);
+    if (violationRow) {
+        violationRow.classList.toggle('hidden');
+    }
+}
+</script>
+
+<style>
+    .text-orange-400 {
+        color: #fb923c;
+    }
+    .text-orange-300 {
+        color: #fed7aa;
+    }
+    .border-orange-500\/50 {
+        border-color: rgba(249, 115, 22, 0.5);
+    }
+    .bg-orange-500\/10 {
+        background-color: rgba(249, 115, 22, 0.1);
+    }
+    .bg-orange-500\/20 {
+        background-color: rgba(249, 115, 22, 0.2);
+    }
+    .bg-orange-500\/5 {
+        background-color: rgba(249, 115, 22, 0.05);
+    }
+    .border-orange-500\/30 {
+        border-color: rgba(249, 115, 22, 0.3);
+    }
+</style>
+
+{% endblock %}

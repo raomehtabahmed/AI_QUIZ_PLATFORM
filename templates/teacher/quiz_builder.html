@@ -1,0 +1,340 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if edit_mode %}Edit{% else %}Create{% endif %} Quiz - QuizTech{% endblock %}
+{% block page_title %}Quiz Builder{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-8">
+    <!-- Header -->
+    <div>
+        <h1 class="text-4xl font-bold text-white mb-2">{% if edit_mode %}Edit Quiz{% else %}Create New Quiz{% endif %}</h1>
+        <p class="text-slate-400">Build your assessment with our intuitive quiz builder</p>
+    </div>
+    
+    <!-- Quiz Settings Form -->
+    <form method="post" class="glass rounded-xl p-8 border border-slate-700 space-y-6">
+        {% csrf_token %}
+        
+        <!-- Title -->
+        <div>
+            <label for="title" class="block text-sm font-semibold text-slate-300 mb-2">Quiz Title *</label>
+            <input 
+                type="text" 
+                id="title" 
+                name="title" 
+                required
+                value="{% if edit_mode %}{{ quiz.title }}{% endif %}"
+                placeholder="e.g., Biology Midterm, Python Fundamentals"
+                class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+            >
+        </div>
+        
+        <!-- Description -->
+        <div>
+            <label for="description" class="block text-sm font-semibold text-slate-300 mb-2">Description</label>
+            <textarea 
+                id="description" 
+                name="description"
+                rows="3"
+                placeholder="Describe this quiz..."
+                class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+            >{% if edit_mode %}{{ quiz.description }}{% endif %}</textarea>
+        </div>
+        
+        <!-- Settings Grid -->
+        <div class="grid grid-cols-2 gap-4">
+            <!-- Duration -->
+            <div>
+                <label for="duration_minutes" class="block text-sm font-semibold text-slate-300 mb-2">Duration (minutes) *</label>
+                <input 
+                    type="number" 
+                    id="duration_minutes" 
+                    name="duration_minutes"
+                    min="1"
+                    max="300"
+                    required
+                    value="{% if edit_mode %}{{ quiz.duration_minutes }}{% else %}60{% endif %}"
+                    class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+                >
+            </div>
+            
+            <!-- Passing Score -->
+            <div>
+                <label for="passing_score" class="block text-sm font-semibold text-slate-300 mb-2">Passing Score (%) *</label>
+                <input 
+                    type="number" 
+                    id="passing_score" 
+                    name="passing_score"
+                    min="0"
+                    max="100"
+                    required
+                    value="{% if edit_mode %}{{ quiz.passing_score }}{% else %}40{% endif %}"
+                    class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+                >
+            </div>
+        </div>
+        
+        <!-- Checkboxes -->
+        <div class="space-y-3">
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input 
+                    type="checkbox" 
+                    name="shuffle_questions"
+                    {% if edit_mode and quiz.shuffle_questions %}checked{% endif %}
+                    class="w-4 h-4 rounded"
+                >
+                <span class="text-white">Shuffle questions for each student</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input 
+                    type="checkbox" 
+                    name="allow_review"
+                    {% if edit_mode %}{% if quiz.allow_review %}checked{% endif %}{% else %}checked{% endif %}
+                    class="w-4 h-4 rounded"
+                >
+                <span class="text-white">Allow students to review answers after submission</span>
+            </label>
+        </div>
+        
+        <!-- Save Settings -->
+        <div class="flex gap-3">
+            <button 
+                type="submit" 
+                class="px-6 py-3 rounded-lg btn-gradient text-white font-semibold hover:shadow-lg transition"
+            >
+                [Save] Save Settings
+            </button>
+            {% if edit_mode %}
+            <button 
+                type="button" 
+                class="px-6 py-3 rounded-lg glass-light border border-slate-600 text-white font-semibold hover:glass transition"
+                onclick="history.back()"
+            >
+                [Back] Cancel
+            </button>
+            {% endif %}
+        </div>
+    </form>
+    
+    <!-- Questions Section -->
+    {% if edit_mode %}
+    <div class="glass rounded-xl p-8 border border-slate-700">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-white">Questions ({{ quiz.questions.count }})</h2>
+            <button 
+                type="button" 
+                id="add-question-btn"
+                class="btn-gradient text-white font-semibold px-6 py-2 rounded-lg hover:shadow-lg transition"
+                data-quiz-id="{{ quiz.id }}"
+            >
+                [+] Add Question
+            </button>
+        </div>
+        
+        <!-- Questions List -->
+        <div id="questions-container" class="space-y-4">
+            {% for question in questions %}
+            <div class="question-item glass-light rounded-lg p-6 border border-slate-600" data-question-id="{{ question.id }}">
+                <div class="flex justify-between items-start gap-4">
+                    <div class="flex-1">
+                        <p class="text-sm text-slate-400 mb-2">Question {{ forloop.counter }}</p>
+                        <p class="text-white font-semibold">{{ question.question_text }}</p>
+                        <p class="text-xs text-blue-400 mt-2">{{ question.marks }} mark{{ question.marks|pluralize }} • {{ question.get_question_type_display }}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" class="px-3 py-1 rounded-lg text-blue-400 hover:bg-blue-500/10 transition toggle-options">
+                            {% if question.options.count > 0 %}[Show]{% else %}[Show]{% endif %}
+                        </button>
+                        <button type="button" class="px-3 py-1 rounded-lg text-red-400 hover:bg-red-500/10 transition delete-question">
+                            [X]
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Options -->
+                <div class="options-container mt-4 {% if question.options.count == 0 %}hidden{% endif %} space-y-2">
+                    {% for option in question.options.all %}
+                    <div class="p-3 rounded-lg bg-slate-900/30 border border-slate-700 flex items-center gap-3 text-sm">
+                        {% if option.is_correct %}
+                            <span class="text-green-400">[✓]</span>
+                        {% endif %}
+                        <span class="text-slate-300">{{ option.option_text }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        {% if quiz.questions.count == 0 %}
+        <div class="text-center py-12">
+            <p class="text-slate-400 text-lg mb-4">No questions added yet</p>
+            <button 
+                type="button" 
+                id="add-first-question"
+                class="btn-gradient text-white font-semibold px-6 py-3 rounded-lg hover:shadow-lg transition"
+                data-quiz-id="{{ quiz.id }}"
+            >
+                [+] Add First Question
+            </button>
+        </div>
+        {% endif %}
+        
+        <!-- Publish Button -->
+        {% if quiz.questions.count > 0 %}
+        <div class="mt-8 pt-8 border-t border-slate-600">
+            <form method="post" action="{% url 'publish-quiz' quiz.id %}" onsubmit="return confirm('Publish this quiz? Students will be able to see it.')">
+                {% csrf_token %}
+                <button 
+                    type="submit" 
+                    class="w-full btn-success text-white font-semibold py-3 rounded-lg hover:shadow-lg transition"
+                    {% if quiz.is_published %}disabled{% endif %}
+                >
+                    {% if quiz.is_published %}[✓] Published{% else %}[Publish] Publish Quiz{% endif %}
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Question Modal -->
+<div id="question-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="glass rounded-xl p-8 border border-slate-700 max-w-md mx-4 w-full">
+        <h3 class="text-2xl font-bold text-white mb-6">Add Question</h3>
+        
+        <form id="question-form" class="space-y-4">
+            <!-- Question Text -->
+            <div>
+                <label for="question_text" class="block text-sm font-semibold text-slate-300 mb-2">Question *</label>
+                <textarea 
+                    id="question_text" 
+                    name="question_text" 
+                    rows="3"
+                    required
+                    placeholder="Enter question text..."
+                    class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+                ></textarea>
+            </div>
+            
+            <!-- Question Type -->
+            <div>
+                <label for="question_type" class="block text-sm font-semibold text-slate-300 mb-2">Type *</label>
+                <select 
+                    id="question_type" 
+                    name="question_type" 
+                    required
+                    class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+                >
+                    <option value="mcq">Multiple Choice</option>
+                    <option value="truefalse">True/False</option>
+                    <option value="short">Short Answer</option>
+                </select>
+            </div>
+            
+            <!-- Marks -->
+            <div>
+                <label for="marks" class="block text-sm font-semibold text-slate-300 mb-2">Marks *</label>
+                <input 
+                    type="number" 
+                    id="marks" 
+                    name="marks" 
+                    min="1"
+                    max="100"
+                    required
+                    value="1"
+                    class="w-full px-4 py-3 rounded-lg transition focus:ring-2 focus:ring-blue-500"
+                >
+            </div>
+            
+            <!-- Buttons -->
+            <div class="flex gap-3 pt-4">
+                <button 
+                    type="button" 
+                    id="close-modal"
+                    class="flex-1 px-4 py-2 rounded-lg glass-light border border-slate-600 text-white hover:glass transition"
+                >
+                    Cancel
+                </button>
+                <button 
+                    type="submit" 
+                    class="flex-1 px-4 py-2 rounded-lg btn-gradient text-white font-semibold hover:shadow-lg transition"
+                >
+                    Add Question
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const CSRF_TOKEN = '{{ csrf_token }}';
+    
+    // Modal controls
+    document.getElementById('add-question-btn')?.addEventListener('click', () => {
+        document.getElementById('question-modal').classList.remove('hidden');
+    });
+    
+    document.getElementById('add-first-question')?.addEventListener('click', () => {
+        document.getElementById('question-modal').classList.remove('hidden');
+    });
+    
+    document.getElementById('close-modal').addEventListener('click', () => {
+        document.getElementById('question-modal').classList.add('hidden');
+        document.getElementById('question-form').reset();
+    });
+    
+    // Add question
+    document.getElementById('question-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const quizId = document.getElementById('add-question-btn')?.dataset.quizId || 
+                      document.getElementById('add-first-question')?.dataset.quizId;
+        const formData = new FormData(document.getElementById('question-form'));
+        
+        try {
+            const response = await fetch(`/quiz/question/add/${quizId}/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                },
+                body: JSON.stringify(Object.fromEntries(formData))
+            });
+            
+            const data = await response.json();
+            if (data.success) {
+                location.reload();
+            }
+        } catch (error) {
+            console.error('Error adding question:', error);
+            alert('Error adding question');
+        }
+    });
+    
+    // Toggle options visibility
+    document.querySelectorAll('.toggle-options').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const container = btn.closest('.question-item').querySelector('.options-container');
+            container.classList.toggle('hidden');
+            btn.textContent = container.classList.contains('hidden') ? '👁️ Show' : '👁️ Hide';
+        });
+    });
+    
+    // Delete question
+    document.querySelectorAll('.delete-question').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (confirm('Delete this question?')) {
+                // Add delete functionality
+                alert('Delete functionality to be implemented');
+            }
+        });
+    });
+</script>
+{% endblock %}

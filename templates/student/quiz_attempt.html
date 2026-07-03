@@ -1,0 +1,387 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ quiz.title }} - Quiz Attempt{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Proctoring Banner -->
+    <div class="glass-light rounded-lg p-4 border border-orange-500/30 flex items-center gap-3 bg-orange-500/10">
+        <span class="text-2xl">⚠️</span>
+        <div class="flex-1">
+            <p class="font-semibold text-white">Proctoring Active</p>
+            <p class="text-sm text-slate-400">This quiz is being monitored. Tab switches and suspicious activity will be recorded.</p>
+        </div>
+    </div>
+    
+    <!-- Quiz Header with Timer -->
+    <div class="glass rounded-xl p-6 border border-slate-700 flex justify-between items-start">
+        <div>
+            <h1 class="text-3xl font-bold text-white">{{ quiz.title }}</h1>
+            <p class="text-slate-400 mt-2">{{ quiz.description|truncatewords:20 }}</p>
+        </div>
+        <div class="text-right">
+            <p class="text-sm text-slate-400 mb-2">Time Remaining</p>
+            <div id="timer" class="text-4xl font-bold text-gradient" data-duration="{{ quiz.duration_minutes }}">
+                {{ quiz.duration_minutes }}:00
+            </div>
+            <p class="text-xs text-slate-500 mt-2" id="timer-status">Starting...</p>
+        </div>
+    </div>
+    
+    <!-- Quiz Content -->
+    <form id="quiz-form" class="space-y-6">
+        {% csrf_token %}
+        <input type="hidden" id="attempt-id" value="">
+        
+        <!-- Questions Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Questions Panel -->
+            <div class="lg:col-span-2 space-y-6">
+                {% if questions %}
+                    {% for question in questions %}
+                    <div class="glass rounded-xl p-6 border border-slate-700 question-card" data-question-id="{{ question.id }}">
+                        <!-- Question Text -->
+                        <div class="mb-6">
+                            <p class="text-sm text-slate-400 mb-2">Question {{ forloop.counter }}/{{ questions|length }}</p>
+                            <h3 class="text-xl font-semibold text-white">{{ question.question_text }}</h3>
+                            <p class="text-sm text-blue-400 mt-2">{{ question.marks }} mark<span class="{% if question.marks != 1 %}s{% endif %}"></p>
+                        </div>
+                        
+                        <!-- Question Image -->
+                        {% if question.image %}
+                        <img src="{{ question.image.url }}" alt="Question image" class="rounded-lg mb-6 max-h-64 object-cover border border-slate-600">
+                        {% endif %}
+                        
+                        <!-- Options -->
+                        <div class="space-y-3">
+                            {% for option in question.options.all %}
+                            <label class="flex items-start p-4 rounded-lg glass-light border border-slate-600 hover:border-blue-500/50 cursor-pointer transition group">
+                                <input 
+                                    type="radio" 
+                                    name="question_{{ question.id }}" 
+                                    value="{{ option.id }}"
+                                    class="w-4 h-4 mt-1 cursor-pointer"
+                                    data-question-id="{{ question.id }}"
+                                >
+                                <span class="ml-4 text-white group-hover:text-blue-400 transition">{{ option.option_text }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        
+                        <!-- Question Navigation -->
+                        <div class="flex gap-3 mt-6">
+                            {% if forloop.counter > 1 %}
+                            <button type="button" class="px-4 py-2 rounded-lg glass-light border border-slate-600 hover:glass transition prev-btn">
+                                ← Previous
+                            </button>
+                            {% endif %}
+                            {% if forloop.counter < questions|length %}
+                            <button type="button" class="px-4 py-2 rounded-lg btn-gradient text-white font-semibold hover:shadow-lg transition next-btn">
+                                Next →
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+            
+            <!-- Navigation Sidebar -->
+            <div class="lg:col-span-1">
+                <div class="glass rounded-xl p-6 border border-slate-700 sticky top-24">
+                    <h4 class="font-semibold text-white mb-4">Question Navigation</h4>
+                    <div class="grid grid-cols-4 gap-2 mb-6">
+                        {% for question in questions %}
+                        <button 
+                            type="button"
+                            class="question-nav-btn aspect-square rounded-lg glass-light border border-slate-600 hover:border-blue-500 font-semibold transition text-sm"
+                            data-question-index="{{ forloop.counter0 }}"
+                        >
+                            {{ forloop.counter }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- Summary -->
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between text-slate-400">
+                            <span>Attempted</span>
+                            <span id="attempted-count">0</span>
+                        </div>
+                        <div class="flex justify-between text-slate-400">
+                            <span>Remaining</span>
+                            <span id="remaining-count">{{ questions|length }}</span>
+                        </div>
+                        <div class="pt-3 border-t border-slate-600">
+                            <button 
+                                type="button" 
+                                id="submit-btn"
+                                class="w-full btn-success text-white font-semibold py-2 rounded-lg hover:shadow-lg transition active:scale-95"
+                            >
+                                Submit Quiz
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Submit Confirmation Modal -->
+<div id="submit-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="glass rounded-xl p-8 border border-slate-700 max-w-md mx-4">
+        <h3 class="text-2xl font-bold text-white mb-4">Submit Quiz?</h3>
+        <p class="text-slate-400 mb-6">Are you sure you want to submit? You won't be able to make changes after submission.</p>
+        <div class="flex gap-3">
+            <button type="button" id="cancel-submit" class="flex-1 px-4 py-2 rounded-lg glass-light border border-slate-600 text-white hover:glass transition">
+                Cancel
+            </button>
+            <button type="button" id="confirm-submit" class="flex-1 px-4 py-2 rounded-lg btn-success text-white font-semibold hover:shadow-lg transition">
+                Submit
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/proctoring.js' %}"></script>
+<script>
+    const CSRF_TOKEN = '{{ csrf_token }}';
+    const QUIZ_ID = {{ quiz.id }};
+    const DURATION_MINUTES = {{ quiz.duration_minutes }};
+    
+    let attemptId = null;
+    let currentQuestionIndex = 0;
+    const questions = document.querySelectorAll('.question-card');
+    
+    // Initialize quiz attempt on page load
+    document.addEventListener('DOMContentLoaded', async function() {
+        try {
+            const response = await fetch('{% url "start-quiz" quiz.id %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                }
+            });
+            const data = await response.json();
+            if (data.success) {
+                attemptId = data.attempt_id;
+                document.getElementById('attempt-id').value = attemptId;
+                initializeTimer(data.duration);
+                
+                // Initialize proctoring with attemptId
+                console.log('Starting proctoring initialization with attemptId:', attemptId);
+                initializePracting(attemptId);
+                
+                showQuestion(0);
+            }
+        } catch (error) {
+            console.error('Error starting quiz:', error);
+        }
+    });
+    
+    // Timer functionality
+    function initializeTimer(minutes) {
+        let totalSeconds = minutes * 60;
+        
+        function updateTimer() {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            document.getElementById('timer').textContent = 
+                `${mins}:${secs.toString().padStart(2, '0')}`;
+            
+            if (totalSeconds <= 300) {
+                document.getElementById('timer-status').textContent = '⚠️ Less than 5 minutes left';
+                document.getElementById('timer').classList.add('text-red-400');
+            }
+            
+            if (totalSeconds <= 0) {
+                autoSubmitQuiz();
+            } else {
+                totalSeconds--;
+                setTimeout(updateTimer, 1000);
+            }
+        }
+        updateTimer();
+    }
+    
+    // Show specific question
+    function showQuestion(index) {
+        questions.forEach((q, i) => {
+            q.classList.toggle('hidden', i !== index);
+        });
+        currentQuestionIndex = index;
+        updateNavigationButtons();
+        updateQuestionNav();
+    }
+    
+    // Update prev/next button states
+    function updateNavigationButtons() {
+        const cards = document.querySelectorAll('.question-card');
+        const prevBtn = cards[currentQuestionIndex].querySelector('.prev-btn');
+        const nextBtn = cards[currentQuestionIndex].querySelector('.next-btn');
+        
+        if (currentQuestionIndex === 0) {
+            if (prevBtn) prevBtn.disabled = true;
+        }
+        if (currentQuestionIndex === cards.length - 1) {
+            if (nextBtn) nextBtn.disabled = true;
+        }
+    }
+    
+    // Update navigation grid highlighting
+    function updateQuestionNav() {
+        document.querySelectorAll('.question-nav-btn').forEach(btn => {
+            btn.classList.toggle('border-blue-500 bg-blue-500/20', 
+                parseInt(btn.dataset.questionIndex) === currentQuestionIndex);
+        });
+    }
+    
+    // Navigation button handlers
+    document.addEventListener('click', async function(e) {
+        if (e.target.classList.contains('next-btn')) {
+            // Save current answer before moving
+            const currentCard = questions[currentQuestionIndex];
+            const questionId = currentCard.dataset.questionId;
+            const selected = currentCard.querySelector('input[type="radio"]:checked');
+            
+            if (selected) {
+                await saveAnswer(questionId, selected.value);
+            }
+            
+            if (currentQuestionIndex < questions.length - 1) {
+                showQuestion(currentQuestionIndex + 1);
+            }
+        }
+        
+        if (e.target.classList.contains('prev-btn')) {
+            if (currentQuestionIndex > 0) {
+                showQuestion(currentQuestionIndex - 1);
+            }
+        }
+        
+        if (e.target.classList.contains('question-nav-btn')) {
+            e.preventDefault();
+            const index = parseInt(e.target.dataset.questionIndex);
+            showQuestion(index);
+        }
+    });
+    
+    // Auto-save answers on radio button change
+    document.addEventListener('change', async function(e) {
+        if (e.target.name && e.target.name.startsWith('question_')) {
+            const questionId = e.target.dataset.questionId;
+            const selectedValue = e.target.value;
+            await saveAnswer(questionId, selectedValue);
+            updateQuestionAttemptedCount();
+        }
+    });
+    
+    // Save answer function
+    async function saveAnswer(questionId, optionId) {
+        try {
+            const response = await fetch(`/attempt/${attemptId}/save-answer/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                },
+                body: JSON.stringify({
+                    question_id: questionId,
+                    selected_option_id: optionId
+                })
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Error saving answer:', error);
+        }
+    }
+    
+    // Update attempted count
+    function updateQuestionAttemptedCount() {
+        const attempted = document.querySelectorAll('input[type="radio"]:checked').length;
+        document.getElementById('attempted-count').textContent = attempted;
+        document.getElementById('remaining-count').textContent = questions.length - attempted;
+    }
+    
+    // Submit quiz
+    document.getElementById('submit-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        document.getElementById('submit-modal').classList.remove('hidden');
+    });
+    
+    document.getElementById('cancel-submit').addEventListener('click', function() {
+        document.getElementById('submit-modal').classList.add('hidden');
+    });
+    
+    document.getElementById('confirm-submit').addEventListener('click', async function() {
+        await submitQuiz();
+    });
+    
+    async function submitQuiz() {
+        try {
+            const response = await fetch(`/attempt/${attemptId}/submit/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                }
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                window.location.href = `/attempt/${attemptId}/results/`;
+            }
+        } catch (error) {
+            console.error('Error submitting quiz:', error);
+        }
+    }
+    
+    async function autoSubmitQuiz() {
+        try {
+            const response = await fetch(`/attempt/${attemptId}/submit/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF_TOKEN
+                }
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                alert('Time is up! Quiz has been auto-submitted.');
+                window.location.href = `/attempt/${attemptId}/results/`;
+            }
+        } catch (error) {
+            console.error('Error auto-submitting quiz:', error);
+        }
+    }
+</script>
+
+<style>
+    .question-card {
+        animation: slideIn 0.3s ease-out;
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .hidden {
+        display: none;
+    }
+</style>
+{% endblock %}
